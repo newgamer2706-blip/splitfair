@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SplitFair — Répartissez les tâches équitablement</title>
+</head>
+<body style="margin:0;">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --board-bg: #2B3A32;
+    --board-bg-2: #223028;
+    --paper: #FBF7EC;
+    --paper-edge: #EFE8D6;
+    --ink: #262220;
+    --ink-soft: #766a5f;
+    --tape-1: #E3A542;
+    --tape-2: #D8654F;
+    --tape-3: #4F9C8C;
+    --tape-4: #8A5A7A;
+    --tape-5: #7C8B3D;
+    --tape-6: #3D6E8B;
+    --danger: #C0392B;
+    --good: #4F9C8C;
+  }
+
+  * { box-sizing: border-box; }
+
+  .sf-root {
+    background:
+      radial-gradient(circle at 20% 10%, rgba(255,255,255,0.04), transparent 40%),
+      repeating-linear-gradient(0deg, transparent, transparent 38px, rgba(0,0,0,0.05) 39px),
+      linear-gradient(160deg, var(--board-bg), var(--board-bg-2));
+    color: var(--ink);
+    font-family: 'Inter', sans-serif;
+    min-height: 100%;
+    padding: 28px 20px 60px;
+    border-radius: 12px;
+  }
+
+  .sf-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 22px;
+    padding: 0 4px;
+  }
+
+  .sf-title {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 30px;
+    color: #F6F2E6;
+    letter-spacing: -0.01em;
+  }
+
+  .sf-sub {
+    font-size: 13px;
+    color: #C7CFC5;
+    font-style: italic;
+    font-family: 'Fraunces', serif;
+  }
+
+  .sf-settings-btn {
+    background: none;
+    border: 1px solid rgba(255,255,255,0.25);
+    color: #E8E3D4;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .sf-settings-btn:hover { background: rgba(255,255,255,0.08); }
+
+  /* --- pinned paper card --- */
+  .sf-card {
+    background: var(--paper);
+    border-radius: 3px;
+    padding: 18px 18px 16px;
+    box-shadow: 0 10px 22px rgba(0,0,0,0.28), 0 2px 0 var(--paper-edge) inset;
+    position: relative;
+    margin-bottom: 18px;
+  }
+  .sf-card::before {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff, #b23b2f 45%, #6e211a 100%);
+    box-shadow: 0 3px 3px rgba(0,0,0,0.4);
+  }
+
+  /* --- tape strip (signature element) --- */
+  .sf-tape-wrap {
+    padding: 20px 20px 18px;
+  }
+  .sf-tape-label {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 15px;
+    margin-bottom: 12px;
+    color: var(--ink);
+  }
+  .sf-tape-bar {
+    display: flex;
+    width: 100%;
+    height: 26px;
+    border-radius: 4px;
+    overflow: hidden;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.08) inset;
+    background: #E7E0CE;
+  }
+  .sf-tape-seg {
+    height: 100%;
+    transition: width 0.4s ease;
+    position: relative;
+  }
+  .sf-tape-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .sf-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+  .sf-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .sf-legend-name { color: var(--ink); font-weight: 600; }
+  .sf-legend-flag {
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--danger);
+    color: #fff;
+    margin-left: 4px;
+  }
+
+  /* --- board grid of task cards --- */
+  .sf-board-title {
+    font-family: 'Fraunces', serif;
+    color: #F6F2E6;
+    font-size: 18px;
+    margin: 26px 4px 12px;
+    font-weight: 600;
+  }
+  .sf-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 22px 18px;
+    padding: 6px 4px 0;
+  }
+  .sf-task-card {
+    background: var(--paper);
+    border-radius: 3px;
+    padding: 16px 15px 14px;
+    box-shadow: 0 8px 18px rgba(0,0,0,0.3), 0 2px 0 var(--paper-edge) inset;
+    position: relative;
+  }
+  .sf-task-card::before {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: 22px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    box-shadow: 0 3px 3px rgba(0,0,0,0.4);
+  }
+  .sf-task-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .sf-task-title {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  .sf-weight-badge {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    background: #EFE8D6;
+    padding: 3px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .sf-task-meta {
+    font-size: 11.5px;
+    color: var(--ink-soft);
+    margin-bottom: 12px;
+    min-height: 14px;
+  }
+  .sf-task-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .sf-member-btn {
+    border: none;
+    color: #fff;
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+    font-size: 11.5px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    opacity: 0.92;
+    transition: transform 0.12s ease, opacity 0.12s ease;
+  }
+  .sf-member-btn:hover { opacity: 1; transform: translateY(-1px); }
+  .sf-member-btn:active { transform: translateY(0); }
+  .sf-del-task {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    background: none;
+    border: none;
+    color: var(--ink-soft);
+    font-size: 15px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .sf-del-task:hover { color: var(--danger); }
+
+  /* --- add task card --- */
+  .sf-add-card {
+    border: 2px dashed rgba(255,255,255,0.28);
+    border-radius: 6px;
+    background: rgba(255,255,255,0.03);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 120px;
+    cursor: pointer;
+    color: #D8D2C0;
+    font-family: 'Fraunces', serif;
+    font-size: 14px;
+    text-align: center;
+    padding: 16px;
+  }
+  .sf-add-card:hover { background: rgba(255,255,255,0.06); }
+
+  /* --- forms --- */
+  .sf-form-row { margin-bottom: 12px; }
+  .sf-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-soft);
+    margin-bottom: 5px;
+  }
+  .sf-input, .sf-select {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid #DDD4BE;
+    border-radius: 5px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    background: #fff;
+    color: var(--ink);
+  }
+  .sf-input:focus, .sf-select:focus { outline: 2px solid var(--tape-3); outline-offset: 1px; }
+  .sf-btn-primary {
+    background: var(--ink);
+    color: #F6F2E6;
+    border: none;
+    padding: 9px 16px;
+    border-radius: 5px;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+  }
+  .sf-btn-primary:hover { background: #3a332e; }
+  .sf-btn-secondary {
+    background: none;
+    border: 1px solid #DDD4BE;
+    color: var(--ink-soft);
+    padding: 9px 14px;
+    border-radius: 5px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+  }
+  .sf-form-actions { display: flex; gap: 8px; margin-top: 14px; }
+
+  .sf-color-picker { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sf-color-swatch {
+    width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent;
+  }
+  .sf-color-swatch.selected { border-color: var(--ink); }
+
+  .sf-member-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .sf-member-row {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 14px; font-weight: 600;
+  }
+  .sf-member-row .sf-remove {
+    margin-left: auto; background: none; border: none; color: var(--ink-soft);
+    cursor: pointer; font-size: 13px;
+  }
+  .sf-member-row .sf-remove:hover { color: var(--danger); }
+
+  .sf-empty {
+    color: #D8D2C0;
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 14px;
+    padding: 20px 4px;
+  }
+
+  .sf-loading { color: #D8D2C0; font-family: 'Fraunces', serif; padding: 30px; text-align: center; }
+
+  /* --- premium --- */
+  .sf-premium-btn {
+    background: linear-gradient(135deg, #E3A542, #D8654F);
+    color: #fff;
+    border: none;
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .sf-premium-btn:hover { filter: brightness(1.06); }
+  .sf-premium-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: linear-gradient(135deg, #E3A542, #D8654F);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+    letter-spacing: 0.03em;
+  }
+  .sf-crown-badge {
+    display: inline-block;
+    background: #E3A542;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 999px;
+    margin-left: 5px;
+    vertical-align: middle;
+  }
+  .sf-locked-card {
+    border: 1.5px dashed #7A8C7E;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.03);
+    padding: 20px;
+    color: #D8D2C0;
+    margin-bottom: 18px;
+  }
+  .sf-locked-title {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 16px;
+    color: #F6F2E6;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sf-locked-desc { font-size: 13px; line-height: 1.5; margin-bottom: 12px; color: #C7CFC5; }
+  .sf-feature-list { list-style: none; padding: 0; margin: 14px 0; }
+  .sf-feature-list li {
+    font-size: 13.5px;
+    padding: 8px 0;
+    border-bottom: 1px solid #EFE8D6;
+    display: flex;
+    gap: 8px;
+  }
+  .sf-feature-list li:last-child { border-bottom: none; }
+  .sf-price-tag {
+    font-family: 'Fraunces', serif;
+    font-size: 26px;
+    font-weight: 700;
+    margin: 6px 0 14px;
+  }
+  .sf-price-tag span { font-size: 13px; font-weight: 400; color: var(--ink-soft); }
+  .sf-week-strip { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .sf-week-strip-label { font-size: 11px; color: var(--ink-soft); width: 46px; flex-shrink: 0; }
+  .sf-week-strip-bar { flex: 1; display: flex; height: 14px; border-radius: 3px; overflow: hidden; background: #E7E0CE; }
+  .sf-week-strip-bar span { height: 100%; }
+  .sf-summary-box {
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: var(--ink);
+  }
+  .sf-summary-box b { color: var(--ink); }
+  .sf-disclaimer-note {
+    font-size: 11px;
+    color: var(--ink-soft);
+    background: #F1ECDC;
+    border-radius: 5px;
+    padding: 9px 11px;
+    margin-top: 14px;
+    line-height: 1.5;
+  }
+</style>
+
+<div id="sf-app" class="sf-root">
+  <div class="sf-loading">Le tableau se met en place…</div>
+</div>
+
+<script type="module">
+  // ====== CONFIGURATION FIREBASE ======
+  // Remplace ces valeurs par celles de TON projet Firebase
+  // (Console Firebase > Paramètres du projet > Tes applications > Config SDK)
+  const firebaseConfig = {
+    apiKey: "AIzaSyA4pEfI4Gz1fbjxvUyDNkXP3FTj5SiPPec",
+    authDomain: "splitfair-25ad7.firebaseapp.com",
+    projectId: "splitfair-25ad7",
+    storageBucket: "splitfair-25ad7.firebasestorage.app",
+    messagingSenderId: "378943774830",
+    appId: "1:378943774830:web:06a3f65bdd93f9f1ab867f",
+    measurementId: "G-ZBRRCE7BK6"
+  };
+  // ======================================
+
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+  import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+
+  function getHouseholdId() {
+    const params = new URLSearchParams(window.location.search);
+    let id = params.get('foyer');
+    if (!id) {
+      id = Math.random().toString(36).slice(2, 8);
+      params.set('foyer', id);
+      window.history.replaceState({}, '', window.location.pathname + '?' + params.toString());
+    }
+    return id;
+  }
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const householdId = getHouseholdId();
+
+  window.sfStorage = {
+    householdId,
+    async get() {
+      const snap = await getDoc(doc(db, "households", householdId));
+      return snap.exists() ? snap.data() : null;
+    },
+    async set(data) {
+      await setDoc(doc(db, "households", householdId), JSON.parse(JSON.stringify(data)));
+    }
+  };
+</script>
+
+<script>
+(function () {
+  const TAPE_COLORS = ['var(--tape-1)', 'var(--tape-2)', 'var(--tape-3)', 'var(--tape-4)', 'var(--tape-5)', 'var(--tape-6)'];
+  const TAPE_HEX = ['#E3A542', '#D8654F', '#4F9C8C', '#8A5A7A', '#7C8B3D', '#3D6E8B'];
+  const STORAGE_KEY = 'splitfair-data';
+  const ROTATIONS = [-1.5, 1, -0.5, 2, -2, 0.5, 1.5, -1];
+
+  let state = { household: { name: '', premium: false, theme: 'classic' }, members: [], tasks: [], completions: [] };
+
+  const THEMES = {
+    classic: { name: 'Corkboard classique', colors: ['#E3A542', '#D8654F', '#4F9C8C', '#8A5A7A', '#7C8B3D', '#3D6E8B'] },
+    ocean:   { name: 'Bord de mer', colors: ['#2E86AB', '#5DADE2', '#48C9B0', '#1B5E7A', '#8FD3E3', '#134E5E'] },
+    sunset:  { name: 'Coucher de soleil', colors: ['#F2542D', '#F7A072', '#EF798A', '#C7522A', '#F4B860', '#8A3B2F'] }
+  };
+  let ready = false;
+
+  function uid() { return Math.random().toString(36).slice(2, 10); }
+
+  function getWeekKey(ts) {
+    const d = new Date(ts);
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
+    const week1 = new Date(d.getFullYear(), 0, 4);
+    const weekNo = 1 + Math.round(((d - week1) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7);
+    return d.getFullYear() + '-W' + weekNo;
+  }
+
+  async function waitForStorage() {
+    let tries = 0;
+    while (!window.sfStorage && tries < 200) { await new Promise(r => setTimeout(r, 50)); tries++; }
+  }
+
+  async function load() {
+    await waitForStorage();
+    try {
+      if (window.sfStorage) {
+        const data = await window.sfStorage.get();
+        if (data) state = data;
+      }
+    } catch (e) {
+      console.error('Erreur de chargement', e);
+    }
+    ready = true;
+    render();
+  }
+
+  async function save() {
+    try {
+      if (window.sfStorage) await window.sfStorage.set(state);
+    } catch (e) {
+      console.error('Erreur de sauvegarde', e);
+    }
+  }
+
+  function activePalette() {
+    const key = (state.household.premium && THEMES[state.household.theme]) ? state.household.theme : 'classic';
+    return THEMES[key].colors;
+  }
+  function memberColor(idx) { const p = activePalette(); return p[idx % p.length]; }
+  function memberHex(idx) { return memberColor(idx); }
+
+  function isPremium() { return !!state.household.premium; }
+
+  function monthKey(ts) {
+    const d = new Date(ts);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function lastNWeeksTotals(n) {
+    const now = Date.now();
+    const weeks = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const ts = now - i * 7 * 86400000;
+      const wk = getWeekKey(ts);
+      const totals = {};
+      state.members.forEach(m => totals[m.id] = 0);
+      state.completions.filter(c => getWeekKey(c.ts) === wk).forEach(c => {
+        if (totals[c.memberId] !== undefined) totals[c.memberId] += c.weight;
+      });
+      weeks.push({ key: wk, totals });
+    }
+    // dédoublonner les semaines identiques (arrive quand n est grand au tout début)
+    const seen = new Set();
+    return weeks.filter(w => { if (seen.has(w.key)) return false; seen.add(w.key); return true; });
+  }
+
+  function monthlyTotals() {
+    const mk = monthKey(Date.now());
+    const totals = {};
+    state.members.forEach(m => totals[m.id] = 0);
+    state.completions.filter(c => monthKey(c.ts) === mk).forEach(c => {
+      if (totals[c.memberId] !== undefined) totals[c.memberId] += c.weight;
+    });
+    return totals;
+  }
+
+  function memberWithLowestWeeklyTotal() {
+    const totals = weeklyTotals();
+    if (!state.members.length) return null;
+    let min = state.members[0], minVal = totals[state.members[0].id] || 0;
+    state.members.forEach(m => {
+      const v = totals[m.id] || 0;
+      if (v < minVal) { min = m; minVal = v; }
+    });
+    return min.id;
+  }
+
+  function weeklyTotals() {
+    const wk = getWeekKey(Date.now());
+    const totals = {};
+    state.members.forEach(m => totals[m.id] = 0);
+    state.completions.filter(c => getWeekKey(c.ts) === wk).forEach(c => {
+      if (totals[c.memberId] !== undefined) totals[c.memberId] += c.weight;
+    });
+    return totals;
+  }
+
+  function lastDone(taskId) {
+    const entries = state.completions.filter(c => c.taskId === taskId).sort((a, b) => b.ts - a.ts);
+    if (!entries.length) return 'Jamais fait pour l\'instant';
+    const m = state.members.find(x => x.id === entries[0].memberId);
+    const days = Math.floor((Date.now() - entries[0].ts) / 86400000);
+    const who = m ? m.name : 'quelqu\'un';
+    if (days <= 0) return 'Fait aujourd\'hui par ' + who;
+    if (days === 1) return 'Fait hier par ' + who;
+    return 'Fait il y a ' + days + ' jours par ' + who;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // ---------- RENDER ----------
+  function render() {
+    const app = document.getElementById('sf-app');
+    if (!ready) { app.innerHTML = '<div class="sf-loading">Le tableau se met en place…</div>'; return; }
+    if (!state.household.name || state.members.length === 0) {
+      app.innerHTML = renderOnboarding();
+      bindOnboarding();
+      return;
+    }
+    app.innerHTML = renderDashboard();
+    bindDashboard();
+  }
+
+  function renderOnboarding() {
+    return `
+      <div class="sf-header">
+        <div class="sf-title">SplitFair</div>
+      </div>
+      <div class="sf-card" style="max-width:420px;margin:20px auto;">
+        <div class="sf-tape-label" style="font-size:18px;margin-bottom:4px;">Créer votre foyer</div>
+        <div style="font-size:13px;color:var(--ink-soft);margin-bottom:16px;">
+          Donnez un nom à votre foyer et ajoutez les personnes qui partagent les tâches.
+        </div>
+        <div class="sf-form-row">
+          <label class="sf-label">Nom du foyer</label>
+          <input id="sf-household-name" class="sf-input" placeholder="Ex : Coloc rue Paradis" />
+        </div>
+        <div class="sf-form-row">
+          <label class="sf-label">Membres</label>
+          <div id="sf-onboard-members" class="sf-member-list"></div>
+          <div style="display:flex;gap:8px;">
+            <input id="sf-new-member-name" class="sf-input" placeholder="Prénom" />
+            <button id="sf-add-member-btn" class="sf-btn-secondary" type="button">Ajouter</button>
+          </div>
+        </div>
+        <div class="sf-form-actions">
+          <button id="sf-create-household" class="sf-btn-primary">Créer le foyer</button>
+        </div>
+      </div>`;
+  }
+
+  let onboardMembers = [];
+
+  function bindOnboarding() {
+    onboardMembers = [];
+    const list = document.getElementById('sf-onboard-members');
+    const renderList = () => {
+      list.innerHTML = onboardMembers.map((m, i) => `
+        <div class="sf-member-row">
+          <span class="sf-dot" style="background:${memberHex(i)};width:12px;height:12px;"></span>
+          ${escapeHtml(m)}
+          <button class="sf-remove" data-i="${i}">retirer</button>
+        </div>`).join('');
+      list.querySelectorAll('.sf-remove').forEach(btn => {
+        btn.onclick = () => { onboardMembers.splice(+btn.dataset.i, 1); renderList(); };
+      });
+    };
+    document.getElementById('sf-add-member-btn').onclick = () => {
+      const input = document.getElementById('sf-new-member-name');
+      const name = input.value.trim();
+      if (name) { onboardMembers.push(name); input.value = ''; renderList(); input.focus(); }
+    };
+    document.getElementById('sf-new-member-name').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('sf-add-member-btn').click(); }
+    });
+    document.getElementById('sf-create-household').onclick = async () => {
+      const name = document.getElementById('sf-household-name').value.trim();
+      if (!name) { alert('Donnez un nom à votre foyer.'); return; }
+      if (onboardMembers.length === 0) { alert('Ajoutez au moins une personne.'); return; }
+      state.household.name = name;
+      state.members = onboardMembers.map(n => ({ id: uid(), name: n }));
+      state.tasks = [];
+      state.completions = [];
+      await save();
+      render();
+    };
+  }
+
+  function renderDashboard() {
+    const totals = weeklyTotals();
+    const totalWeight = Object.values(totals).reduce((a, b) => a + b, 0);
+    const fairShare = state.members.length ? 1 / state.members.length : 0;
+
+    const tapeSegs = state.members.map((m, i) => {
+      const pct = totalWeight > 0 ? (totals[m.id] / totalWeight) * 100 : (100 / state.members.length);
+      return `<div class="sf-tape-seg" style="width:${pct}%;background:${memberColor(i)};"></div>`;
+    }).join('');
+
+    const legend = state.members.map((m, i) => {
+      const share = totalWeight > 0 ? totals[m.id] / totalWeight : 0;
+      const under = totalWeight > 0 && share < fairShare - 0.15;
+      return `<div class="sf-legend-item">
+        <span class="sf-dot" style="background:${memberHex(i)};"></span>
+        <span class="sf-legend-name">${escapeHtml(m.name)}</span>
+        — ${totals[m.id]} pts ${totalWeight > 0 ? '(' + Math.round(share * 100) + '%)' : ''}
+        ${under ? '<span class="sf-legend-flag">en retrait</span>' : ''}
+      </div>`;
+    }).join('');
+
+    const recommendedId = isPremium() ? memberWithLowestWeeklyTotal() : null;
+
+    const taskCards = state.tasks.map((t, idx) => {
+      const rot = ROTATIONS[idx % ROTATIONS.length];
+      const pinColor = memberHex(idx % state.members.length);
+      const btns = state.members.map((m, i) => `
+        <button class="sf-member-btn" style="background:${memberColor(i)};" data-task="${t.id}" data-member="${m.id}">
+          ${escapeHtml(m.name)} ✓${m.id === recommendedId ? '<span class="sf-crown-badge">conseillé</span>' : ''}
+        </button>`).join('');
+      return `
+        <div class="sf-task-card" style="transform:rotate(${rot}deg);">
+          <div style="position:absolute;top:-7px;left:22px;width:12px;height:12px;border-radius:50%;background:${pinColor};box-shadow:0 3px 3px rgba(0,0,0,0.4);"></div>
+          <button class="sf-del-task" data-del="${t.id}" title="Supprimer la tâche">✕</button>
+          <div class="sf-task-top">
+            <div class="sf-task-title">${escapeHtml(t.title)}</div>
+            <div class="sf-weight-badge">${t.weight} pts</div>
+          </div>
+          <div class="sf-task-meta">${lastDone(t.id)}</div>
+          <div class="sf-task-actions">${btns}</div>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="sf-header">
+        <div>
+          <div class="sf-title">${escapeHtml(state.household.name)}</div>
+          <div class="sf-sub">équilibre de la semaine</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          ${isPremium()
+            ? '<span class="sf-premium-pill">★ Premium</span>'
+            : '<button id="sf-open-premium" class="sf-premium-btn">Passer Premium</button>'}
+          <button id="sf-open-settings" class="sf-settings-btn">Gérer le foyer</button>
+        </div>
+      </div>
+
+      <div class="sf-card sf-tape-wrap">
+        <div class="sf-tape-label">Répartition des points cette semaine</div>
+        ${totalWeight > 0
+          ? `<div class="sf-tape-bar">${tapeSegs}</div>`
+          : `<div style="font-size:13px;color:var(--ink-soft);font-style:italic;">Aucune tâche cochée pour l'instant cette semaine.</div>`}
+        <div class="sf-tape-legend">${legend}</div>
+      </div>
+
+      <div class="sf-board-title">Les tâches</div>
+      <div class="sf-grid">
+        ${taskCards}
+        <div id="sf-add-task-card" class="sf-add-card">+ Épingler une nouvelle tâche</div>
+      </div>
+
+      <div class="sf-board-title">Tendances &amp; bilans</div>
+      ${isPremium() ? renderTrends() + renderMonthlySummary() : renderLockedInsights()}
+
+      <div id="sf-modal-zone"></div>
+    `;
+  }
+
+  function renderTrends() {
+    const weeks = lastNWeeksTotals(8);
+    const rows = weeks.map(w => {
+      const total = Object.values(w.totals).reduce((a, b) => a + b, 0);
+      const segs = state.members.map((m, i) => {
+        const pct = total > 0 ? (w.totals[m.id] / total) * 100 : (100 / state.members.length);
+        return `<span style="width:${pct}%;background:${memberColor(i)};"></span>`;
+      }).join('');
+      const label = w.key.split('-W')[1] ? 'S' + w.key.split('-W')[1] : w.key;
+      return `<div class="sf-week-strip">
+        <div class="sf-week-strip-label">${label}</div>
+        <div class="sf-week-strip-bar">${total > 0 ? segs : ''}</div>
+      </div>`;
+    }).join('');
+    return `
+      <div class="sf-card">
+        <div class="sf-tape-label">Tendance sur 8 semaines <span class="sf-premium-pill" style="margin-left:6px;">★</span></div>
+        ${rows}
+      </div>`;
+  }
+
+  function renderMonthlySummary() {
+    const totals = monthlyTotals();
+    const total = Object.values(totals).reduce((a, b) => a + b, 0);
+    let top = null, low = null;
+    state.members.forEach(m => {
+      if (!top || totals[m.id] > totals[top.id]) top = m;
+      if (!low || totals[m.id] < totals[low.id]) low = m;
+    });
+    const monthName = new Date().toLocaleDateString('fr-FR', { month: 'long' });
+    return `
+      <div class="sf-card">
+        <div class="sf-tape-label">Bilan de ${monthName} <span class="sf-premium-pill" style="margin-left:6px;">★</span></div>
+        <div class="sf-summary-box">
+          ${total === 0
+            ? 'Rien à résumer pour le moment — les points cochés ce mois-ci apparaîtront ici.'
+            : `Le foyer a coché <b>${total} points</b> de tâches ce mois-ci.<br/>
+               ${top ? `<b>${escapeHtml(top.name)}</b> est en tête avec ${totals[top.id]} points.<br/>` : ''}
+               ${low && low.id !== (top && top.id) ? `<b>${escapeHtml(low.name)}</b> est en retrait avec ${totals[low.id]} points — pensez à lui proposer une tâche facile.` : ''}`}
+        </div>
+      </div>`;
+  }
+
+  function renderLockedInsights() {
+    return `
+      <div class="sf-locked-card">
+        <div class="sf-locked-title">🔒 Tendances &amp; bilans mensuels</div>
+        <div class="sf-locked-desc">Débloquez l'historique sur 8 semaines, le bilan automatique du mois, et la suggestion de la personne la plus en retrait sur chaque tâche.</div>
+        <button id="sf-open-premium-2" class="sf-premium-btn">Passer Premium — 1,99€/mois</button>
+      </div>`;
+  }
+
+  function openPremiumModal() {
+    openModal(`
+      <div class="sf-tape-label" style="font-size:19px;">SplitFair Premium</div>
+      <div class="sf-price-tag">1,99€ <span>/ mois</span></div>
+      <ul class="sf-feature-list">
+        <li>👑 <div><b>Suggestion intelligente</b> — l'appli indique qui devrait prendre la prochaine tâche pour rééquilibrer le foyer.</div></li>
+        <li>📈 <div><b>Tendances sur 8 semaines</b> — visualisez l'évolution de l'équilibre dans le temps, pas juste la semaine en cours.</div></li>
+        <li>🗓️ <div><b>Bilan mensuel automatique</b> — un résumé généré chaque mois, sans rien calculer vous-même.</div></li>
+        <li>🎨 <div><b>Thèmes personnalisés</b> — changez la palette de couleurs du tableau.</div></li>
+      </ul>
+      ${isPremium()
+        ? `<div class="sf-form-actions"><button id="sf-cancel-premium" class="sf-btn-secondary">Résilier l'abonnement</button></div>`
+        : `<div class="sf-form-actions"><button id="sf-confirm-premium" class="sf-btn-primary">S'abonner pour 1,99€/mois</button></div>`}
+      <div class="sf-disclaimer-note">
+        Démo : aucun vrai paiement n'est prélevé ici. Ce bouton simule l'activation pour te montrer l'expérience premium — un vrai lancement demanderait de brancher un vrai système de paiement (Stripe par exemple) côté serveur.
+      </div>
+    `);
+    if (isPremium()) {
+      document.getElementById('sf-cancel-premium').onclick = async () => {
+        state.household.premium = false;
+        await save(); closeModal(); render();
+      };
+    } else {
+      document.getElementById('sf-confirm-premium').onclick = async () => {
+        state.household.premium = true;
+        await save(); closeModal(); render();
+      };
+    }
+  }
+
+  function bindDashboard() {
+    document.querySelectorAll('.sf-member-btn').forEach(btn => {
+      btn.onclick = async () => {
+        const taskId = btn.dataset.task, memberId = btn.dataset.member;
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        state.completions.push({ id: uid(), taskId, memberId, weight: task.weight, ts: Date.now() });
+        await save();
+        render();
+      };
+    });
+    document.querySelectorAll('[data-del]').forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm('Supprimer cette tâche ?')) return;
+        state.tasks = state.tasks.filter(t => t.id !== btn.dataset.del);
+        await save();
+        render();
+      };
+    });
+    document.getElementById('sf-add-task-card').onclick = () => openAddTaskModal();
+    document.getElementById('sf-open-settings').onclick = () => openSettingsModal();
+    const pBtn = document.getElementById('sf-open-premium');
+    if (pBtn) pBtn.onclick = () => openPremiumModal();
+    const pBtn2 = document.getElementById('sf-open-premium-2');
+    if (pBtn2) pBtn2.onclick = () => openPremiumModal();
+  }
+
+  function openModal(innerHtml) {
+    const zone = document.getElementById('sf-modal-zone');
+    zone.innerHTML = `
+      <div style="position:fixed;inset:0;background:rgba(20,26,22,0.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;" id="sf-modal-backdrop">
+        <div class="sf-card" style="max-width:420px;width:100%;max-height:85vh;overflow:auto;" onclick="event.stopPropagation()">
+          ${innerHtml}
+        </div>
+      </div>`;
+    document.getElementById('sf-modal-backdrop').onclick = closeModal;
+  }
+  function closeModal() {
+    const zone = document.getElementById('sf-modal-zone');
+    if (zone) zone.innerHTML = '';
+  }
+
+  function openAddTaskModal() {
+    openModal(`
+      <div class="sf-tape-label" style="font-size:17px;">Nouvelle tâche</div>
+      <div class="sf-form-row">
+        <label class="sf-label">Nom de la tâche</label>
+        <input id="sf-task-title" class="sf-input" placeholder="Ex : Sortir les poubelles" />
+      </div>
+      <div class="sf-form-row">
+        <label class="sf-label">Effort (points)</label>
+        <select id="sf-task-weight" class="sf-select">
+          <option value="1">1 — très rapide</option>
+          <option value="2" selected>2 — rapide</option>
+          <option value="3">3 — moyen</option>
+          <option value="4">4 — long</option>
+          <option value="5">5 — corvée</option>
+        </select>
+      </div>
+      <div class="sf-form-actions">
+        <button id="sf-save-task" class="sf-btn-primary">Épingler</button>
+        <button class="sf-btn-secondary" onclick="document.getElementById('sf-modal-backdrop').remove()">Annuler</button>
+      </div>
+    `);
+    document.getElementById('sf-save-task').onclick = async () => {
+      const title = document.getElementById('sf-task-title').value.trim();
+      const weight = +document.getElementById('sf-task-weight').value;
+      if (!title) { alert('Donnez un nom à la tâche.'); return; }
+      state.tasks.push({ id: uid(), title, weight });
+      await save();
+      closeModal();
+      render();
+    };
+  }
+
+  function openSettingsModal() {
+    openModal(`
+      <div class="sf-tape-label" style="font-size:17px;">Gérer le foyer</div>
+      <div class="sf-form-row">
+        <label class="sf-label">Lien à partager avec ton foyer</label>
+        <div style="display:flex;gap:8px;">
+          <input id="sf-share-link" class="sf-input" readonly value="${escapeHtml(window.location.href)}" style="font-size:12px;" />
+          <button id="sf-copy-link" class="sf-btn-secondary" type="button">Copier</button>
+        </div>
+        <div style="font-size:11.5px;color:var(--ink-soft);margin-top:5px;">Toute personne qui ouvre ce lien voit et modifie le même tableau.</div>
+      </div>
+      <div class="sf-form-row">
+        <label class="sf-label">Membres</label>
+        <div id="sf-settings-members" class="sf-member-list">
+          ${state.members.map((m, i) => `
+            <div class="sf-member-row">
+              <span class="sf-dot" style="background:${memberHex(i)};width:12px;height:12px;"></span>
+              ${escapeHtml(m.name)}
+              <button class="sf-remove" data-id="${m.id}">retirer</button>
+            </div>`).join('')}
+        </div>
+        <div style="display:flex;gap:8px;">
+          <input id="sf-settings-new-member" class="sf-input" placeholder="Ajouter une personne" />
+          <button id="sf-settings-add-member" class="sf-btn-secondary" type="button">Ajouter</button>
+        </div>
+      </div>
+      ${isPremium() ? `
+      <div class="sf-form-row" style="margin-top:14px;">
+        <label class="sf-label">Thème de couleurs <span class="sf-premium-pill" style="margin-left:4px;">★</span></label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          ${Object.keys(THEMES).map(key => `
+            <button class="sf-btn-secondary" data-theme="${key}" style="display:flex;gap:6px;align-items:center;${state.household.theme === key ? 'border-color:var(--ink);font-weight:700;' : ''}">
+              <span style="display:flex;">${THEMES[key].colors.slice(0,3).map(c => `<span style="width:10px;height:10px;border-radius:50%;background:${c};margin-left:-3px;border:1px solid #fff;"></span>`).join('')}</span>
+              ${THEMES[key].name}
+            </button>`).join('')}
+        </div>
+      </div>` : `
+      <div class="sf-form-row" style="margin-top:14px;">
+        <label class="sf-label">Thème de couleurs</label>
+        <div style="font-size:12.5px;color:var(--ink-soft);">Réservé aux membres Premium.</div>
+      </div>`}
+      <div style="font-size:11.5px;color:var(--ink-soft);margin-top:14px;line-height:1.5;">
+        Les données de ce foyer sont partagées avec toute personne qui ouvre cette appli — pratique pour que tout le monde voie le même tableau.
+      </div>
+      <div class="sf-form-actions">
+        <button class="sf-btn-secondary" onclick="document.getElementById('sf-modal-backdrop').remove()">Fermer</button>
+      </div>
+    `);
+    document.querySelectorAll('[data-theme]').forEach(btn => {
+      btn.onclick = async () => {
+        state.household.theme = btn.dataset.theme;
+        await save(); closeModal(); render();
+      };
+    });
+    const copyBtn = document.getElementById('sf-copy-link');
+    if (copyBtn) copyBtn.onclick = () => {
+      const input = document.getElementById('sf-share-link');
+      input.select();
+      navigator.clipboard.writeText(input.value).then(() => {
+        copyBtn.textContent = 'Copié !';
+        setTimeout(() => { copyBtn.textContent = 'Copier'; }, 1500);
+      }).catch(() => {});
+    };
+    document.getElementById('sf-settings-add-member').onclick = async () => {
+      const input = document.getElementById('sf-settings-new-member');
+      const name = input.value.trim();
+      if (!name) return;
+      state.members.push({ id: uid(), name });
+      await save();
+      closeModal();
+      render();
+    };
+    document.querySelectorAll('#sf-settings-members .sf-remove').forEach(btn => {
+      btn.onclick = async () => {
+        if (state.members.length <= 1) { alert('Il faut garder au moins une personne.'); return; }
+        if (!confirm('Retirer cette personne du foyer ?')) return;
+        state.members = state.members.filter(m => m.id !== btn.dataset.id);
+        await save();
+        closeModal();
+        render();
+      };
+    });
+  }
+
+  load();
+})();
+</script>
+
+</body>
+</html>
